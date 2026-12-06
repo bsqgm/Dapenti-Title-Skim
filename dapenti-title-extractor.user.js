@@ -1,13 +1,15 @@
 // ==UserScript==
 // @name         Dapenti more.asp title skim
 // @namespace    https://github.com/greasemonkey
-// @version      1.1.1
-// @description  Extract numbered item titles (【n】...) from dapenti blog more.asp pages for quick daily skim
+// @version      1.2.0
+// @description  提取喷嚏网文章中的编号标题（【n】…），方便快速浏览和跳转
 // @author       you
 // @match        *://www.dapenti.com/blog/more.asp*
 // @match        *://dapenti.com/blog/more.asp*
 // @match        *://www.dapenti.com/blog/readforwx.asp*
 // @match        *://dapenti.com/blog/readforwx.asp*
+// @match        *://www.dapenti.com/blog/more-new-v5.asp*
+// @match        *://dapenti.com/blog/more-new-v5.asp*
 // @grant        GM_setClipboard
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -19,6 +21,7 @@
 
   const PANEL_ID = 'dapenti-title-skim-panel';
   const STORAGE_KEY = 'dapenti-title-skim-settings-v1';
+  const V5_ARTICLE_SELECTOR = 'article#article-content';
   const ITEM_RE = /【\s*(\d+)\s*】\s*([^\n【]+)/g;
 
   const BLOCK_TAGS = new Set([
@@ -106,6 +109,9 @@
   }
 
   function extractItems() {
+    const v5Article = document.querySelector(V5_ARTICLE_SELECTOR);
+    if (v5Article) return dedupeByNum(collectFromText(v5Article.innerText || ''));
+
     const bodyText = document.body ? document.body.innerText : '';
     let items = collectFromText(bodyText);
 
@@ -129,7 +135,8 @@
   function findScrollTarget(num, panelEl) {
     const needle = `【${num}】`;
     const needleLoose = new RegExp(`【\\s*${num}\\s*】`);
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    const root = document.querySelector(V5_ARTICLE_SELECTOR) || document.body;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         if (panelEl && panelEl.contains(node)) return NodeFilter.FILTER_REJECT;
         const t = node.textContent;
@@ -143,7 +150,7 @@
     if (!node) return null;
 
     let el = node.parentElement;
-    while (el && el !== document.body) {
+    while (el && el !== root) {
       if (BLOCK_TAGS.has(el.tagName)) return el;
       el = el.parentElement;
     }
